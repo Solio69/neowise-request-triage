@@ -1,0 +1,11 @@
+# Локальный процесс разработки
+/.specify/
+/.agents/
+/AGENTS.md
+/specs/
+/.internal/
+
+# Локальные зависимости и данные
+node_modules/
+.env
+*.log
