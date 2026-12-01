@@ -1,8 +1,13 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { triageText } from "./triage.mjs";
+import { classify } from "./mock-ai.mjs";
+import { createTriageService } from "./triage.mjs";
 
+const DEFAULT_PORT = 3000;
+const HOST = "127.0.0.1";
+const port = Number(process.env.PORT || DEFAULT_PORT);
 const html = await readFile(new URL("./index.html", import.meta.url));
+const triageText = createTriageService({ classify });
 const INVALID_INPUT_RESULT = Object.freeze({ status: "invalid_input" });
 
 function sendJson(response, statusCode, body) {
@@ -46,4 +51,4 @@ createServer(async (request, response) => {
   } catch {
     sendJson(response, 500, { status: "server_error" });
   }
-}).listen(Number(process.env.PORT || 3000), "127.0.0.1");
+}).listen(port, HOST);
