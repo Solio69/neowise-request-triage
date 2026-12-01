@@ -1,20 +1,35 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { classify } from "./mock-ai.mjs";
+import { triageText } from "./triage.mjs";
 
 const html = await readFile(new URL("./index.html", import.meta.url));
+const INVALID_INPUT_RESULT = Object.freeze({ status: "invalid_input" });
 
-function json(response, status, body) {
-  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+function sendJson(response, statusCode, body) {
+  response.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(body));
 }
 
-async function handleTriage(request, response) {
+async function readRequestBody(request) {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
-  const { text } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  const result = JSON.parse(await classify(text));
-  return json(response, 200, { status: "ready", ...result });
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function parseRequestText(rawBody) {
+  try {
+    const body = JSON.parse(rawBody);
+    return typeof body?.text === "string" && body.text.trim() ? body.text : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleTriageRequest(request, response) {
+  const text = parseRequestText(await readRequestBody(request));
+  if (text === null) return sendJson(response, 400, INVALID_INPUT_RESULT);
+
+  return sendJson(response, 200, await triageText(text));
 }
 
 createServer(async (request, response) => {
@@ -24,11 +39,11 @@ createServer(async (request, response) => {
     return;
   }
   if (request.method !== "POST" || request.url !== "/api/triage") {
-    return json(response, 404, { status: "not_found" });
+    return sendJson(response, 404, { status: "not_found" });
   }
   try {
-    await handleTriage(request, response);
+    await handleTriageRequest(request, response);
   } catch {
-    json(response, 500, { status: "server_error" });
+    sendJson(response, 500, { status: "server_error" });
   }
 }).listen(Number(process.env.PORT || 3000), "127.0.0.1");
